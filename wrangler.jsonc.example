@@ -1,0 +1,32 @@
+{
+  // Copy to wrangler.jsonc before deploying to Cloudflare (MalvinCF account).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nova-ai-night-app",
+  "account_id": "8da924db8c9c02c4cdd933af4e515360",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENV": "production",
+    "DEMO_MODE": "offline",
+    "LLM_PROVIDER": "cf_workers_ai",
+    "CF_ACCOUNT_ID": "8da924db8c9c02c4cdd933af4e515360",
+    "CF_AI_GATEWAY_ID": "nova-ai-night",
+    "LLM_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUDIT_DB",
+      "database_name": "nova-ai-night-audit",
+      "database_id": "9138c0dc-12f3-41a8-85f6-8497d0f291cc"
+    }
+  ]
+  // Enterprise custom route on chitswa.com (uncomment when deploying your Worker):
+  // "routes": [
+  //   { "pattern": "nova.chitswa.com/*", "zone_name": "chitswa.com" }
+  // ]
+}

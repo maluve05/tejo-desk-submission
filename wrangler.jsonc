@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tejo-desk-ai",
+  "account_id": "8da924db8c9c02c4cdd933af4e515360",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-14",
+  "observability": {
+    "enabled": true
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "routes": [
+    {
+      "pattern": "hack.chitswa.com",
+      "custom_domain": true
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "TejoDeskContainer",
+      "image": "./Dockerfile",
+      "max_instances": 1
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TEJO_DESK",
+        "class_name": "TejoDeskContainer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "TejoDeskContainer"
+      ]
+    }
+  ],
+  "vars": {
+    "ENV": "production",
+    "DEMO_MODE": "live",
+    "PORT": "3001",
+    "ARENA_RPM": "30",
+    "LOGIN_FAIL_IP_RPM": "120",
+    "AI_STAFF_RPM": "30",
+    "AI_MAX_CALLS": "5000",
+    "AI_MAX_TOKENS": "5000000",
+    "ELEVENLABS_VOICE_ID_EN": "byQMr3answnWiGKk0ZUm",
+    "ELEVENLABS_VOICE_ID_PT": "322VdFt6zYad9Dz0O6rl"
+  }
+}

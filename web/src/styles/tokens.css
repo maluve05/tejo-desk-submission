@@ -1,0 +1,126 @@
+/* Tejo Desk design tokens. Source palette: Tejo Capital's site CSS, converted to OKLCH (F1).
+   Every shade of a colour keeps that colour's hue (F2). :root is the light theme; [data-theme="dark"]
+   below redefines the same names. Ratios are WCAG contrast against --c-bg unless stated. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --c-bg: oklch(100% 0 0);            /* page */
+  --c-elevated: oklch(100% 0 0);      /* panels, inputs, cards */
+  --c-on-navy: oklch(100% 0 0);       /* text on navy, 15.7:1 */
+  --c-on-oxblood: oklch(100% 0 0);    /* text on oxblood, 10:1 */
+  --c-line-strong: oklch(0% 0 0 / 0.18);
+  --c-line-hover: oklch(0% 0 0 / 0.32);
+  --glass-bg: oklch(100% 0 0 / 0.82); /* worst case over a navy bubble: ink 13.1:1, navy 10.9:1, muted 4.5:1 */
+  --glass-line: oklch(0% 0 0 / 0.1);
+  --hero-bg: linear-gradient(180deg,
+    oklch(95.8% 0.0100 260.8) 0%, oklch(96.6% 0.0080 260.8) 30%,
+    oklch(98.2% 0.0045 260.8) 62%, oklch(99.4% 0.0015 260.8) 85%, oklch(100% 0 0) 100%); /* eased (F3); ink 16.7:1 on its darkest stop */
+
+  /* Neutrals (hue-less greys) */
+  --c-white: oklch(100% 0 0);
+  --c-ink: oklch(17.8% 0 0);          /* #111111, headings and body, 18.9:1 on white */
+  --c-text: oklch(34.8% 0 0);         /* #3A3A3A, long body copy, 11.4:1 */
+  --c-muted: oklch(48.2% 0 0);        /* secondary text, 6.5:1; 6.0:1 on surface, 5.7:1 on navy-tint (Tejo grey #8A8A8A is 3.5:1, so not used for text) */
+  --c-rule: oklch(93.1% 0 0);         /* #E8E8E8, dividers */
+  --c-surface: oklch(97.6% 0 0);      /* quiet panels */
+  --c-line: oklch(0% 0 0 / 0.1);      /* semi-transparent borders (F6) */
+
+  /* Navy, hue 260.8: brand and actions */
+  --c-navy: oklch(25.7% 0.0534 260.8);       /* #14233D, 15.7:1 */
+  --c-navy-hover: oklch(33% 0.0600 260.8);
+  --c-navy-tint: oklch(95.8% 0.0100 260.8);   /* navy on it 13.9:1 */
+  --c-navy-line: oklch(25.7% 0.0534 260.8 / 0.18);
+
+  /* Oxblood, hue 15.6: urgency and errors, always paired with words (F15) */
+  --c-oxblood: oklch(39.5% 0.1212 15.6);     /* #7A2230, 10:1 */
+  --c-oxblood-tint: oklch(95.6% 0.0160 15.6);  /* oxblood on it 8.8:1 */
+  --c-oxblood-line: oklch(39.5% 0.1212 15.6 / 0.22);
+
+  /* Type: one family, one scale (F32). No weight below 400 (F9). */
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --fs-caption: 0.8125rem;  /* 13 */
+  --fs-small: 0.9375rem;    /* 15 */
+  --fs-body: 1.0625rem;     /* 17 */
+  --fs-lead: 1.25rem;       /* 20 */
+  --fs-title: 1.75rem;      /* 28 */
+  --fs-display: 2.25rem;    /* 36 */
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 600;
+
+  /* Spacing: one scale (F32) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+
+  /* Radius: outer 20px; inner = outer − padding (F17) */
+  --radius: 20px;
+  --radius-inner-12: calc(var(--radius) - var(--s-3)); /* 8px, inside 12px padding */
+  --radius-inner-8: calc(var(--radius) - var(--s-2));  /* 12px, inside 8px padding */
+  --radius-pill: 999px;
+
+  /* Shadows: tinted with navy, never plain grey (F4) */
+  --shadow-float: 0 1px 2px oklch(25.7% 0.0534 260.8 / 0.06), 0 8px 24px oklch(25.7% 0.0534 260.8 / 0.08);
+
+  /* Layout */
+  --w-read: 44rem;   /* chat column, under 80 characters a line */
+  --w-wide: 68rem;   /* staff pages */
+  --bar-h: 64px;
+  --bar-h-compact: 48px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 150ms;
+  --t-base: 250ms;
+  --t-shape: 420ms;
+
+  /* Focus ring: always visible for keyboards (F23) */
+  --focus-ring: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-navy);
+}
+
+/* Dark theme. Depth comes from lighter surfaces, not shadows (F5). Navy and oxblood keep their hue
+   and change only lightness and chroma (F2). Ratios measured against --c-bg (16%) / --c-elevated (20.5%). */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-bg: oklch(16% 0.0200 260.8);
+  --c-elevated: oklch(20.5% 0.0240 260.8);
+  --c-surface: oklch(24% 0.0260 260.8);
+  --c-white: oklch(20.5% 0.0240 260.8);  /* legacy name: "the light surface" */
+
+  --c-ink: oklch(96% 0 0);             /* 17.3:1 on bg, 16.0:1 elevated, 14.7:1 surface */
+  --c-text: oklch(87% 0 0);            /* 13.1:1 on bg, 12.1:1 elevated, 11.1:1 surface */
+  --c-muted: oklch(74% 0 0);           /* 8.4:1 on bg, 7.8:1 elevated, 7.1:1 surface, 5.9:1 on rule */
+  --c-rule: oklch(30% 0.0200 260.8);
+  --c-line: oklch(100% 0 0 / 0.12);    /* F6 */
+  --c-line-strong: oklch(100% 0 0 / 0.22);
+  --c-line-hover: oklch(100% 0 0 / 0.36);
+
+  --c-navy: oklch(80% 0.0750 260.8);         /* as text 10.4:1 on bg, 9.6:1 elevated, 8.1:1 on navy-tint */
+  --c-navy-hover: oklch(86% 0.0600 260.8);
+  --c-navy-tint: oklch(27% 0.0450 260.8);    /* text on it 10.2:1, muted 6.5:1 */
+  --c-navy-line: oklch(80% 0.0750 260.8 / 0.28);
+  --c-on-navy: oklch(17% 0.0300 260.8);      /* 10.2:1 on navy, 12.5:1 on navy-hover */
+
+  --c-oxblood: oklch(76% 0.1000 15.6);       /* as text 8.7:1 on bg, 8.0:1 elevated, 7.1:1 on oxblood-tint */
+  --c-oxblood-tint: oklch(26% 0.0500 15.6);
+  --c-oxblood-line: oklch(76% 0.1000 15.6 / 0.32);
+  --c-on-oxblood: oklch(17% 0.0300 15.6);    /* 8.6:1 on oxblood */
+
+  --glass-bg: oklch(20% 0.0300 260.8 / 0.78);  /* worst case over a navy bubble: ink 10.0:1, text 7.6:1, navy 6.0:1 */
+  --glass-line: oklch(100% 0 0 / 0.14);
+  --hero-bg: linear-gradient(180deg,
+    oklch(24% 0.0450 260.8) 0%, oklch(22% 0.0390 260.8) 30%,
+    oklch(19% 0.0290 260.8) 62%, oklch(17% 0.0230 260.8) 85%, oklch(16% 0.0200 260.8) 100%);
+
+  --shadow-float: 0 1px 2px oklch(0% 0 0 / 0.3), 0 8px 24px oklch(0% 0 0 / 0.35);
+}

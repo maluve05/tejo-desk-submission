@@ -1,0 +1,36 @@
+/* Shared motion. Durations and easing live in tokens.css (--t-fast 150ms, --t-base 250ms,
+   --t-shape 420ms, --ease-out, --ease-in-out). Every animation starts from visible content or ends
+   on it, so a failed animation never hides anything (F34). */
+
+/* View Transitions: theme and language switches crossfade ~250 ms, page changes ~180 ms. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+[data-vt="page"]::view-transition-old(root),
+[data-vt="page"]::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+/* With reduced motion, nothing moves (F28). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .step-card.is-active {
+    transform: none;
+  }
+}

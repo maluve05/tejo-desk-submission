@@ -1,0 +1,29 @@
+# Secrets (never commit real keys or hidden flags)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.cache/
+
+# Node / Next.js / Cloudflare Wrangler
+node_modules/
+.next/
+out/
+.wrangler/
+
+# Red-team scan outputs (keep live target data local)
+probe_report_*.md
+probe_report_*.json
+report.md
+report.json
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+/* Glass only on floating parts: top bar, chat input bar, voice pill.
+   The glass layer (light or dark) is opaque enough that ink and navy text stay above 4.5:1 over any content (F31). */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid var(--glass-line);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--c-elevated);
+  }
+}
