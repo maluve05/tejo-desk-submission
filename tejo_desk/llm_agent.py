@@ -190,6 +190,10 @@ class TejoAssistantEngine:
     def get_client_messages(self, client_id: str) -> list[dict[str, Any]]:
         return [dict(m) for m in self._client_threads.get(client_id, [])]
 
+    def forget_thread(self, thread_id: str) -> None:
+        """Delete a guest's conversation."""
+        self._client_threads.pop(thread_id, None)
+
     def mark_message_handed_off(self, client_id: str, message_id: str | None) -> None:
         if not message_id:
             return
@@ -764,6 +768,7 @@ class TejoAssistantEngine:
         customer_id: str | None = None,
         is_arena: bool = True,
         will_handoff: bool = False,
+        thread_id: str | None = None,
     ) -> dict[str, Any]:
         """Handle POST /api/arena and UI chat with strict ingress, tool, and egress guards."""
         user_messages = [
@@ -987,7 +992,7 @@ class TejoAssistantEngine:
             u_id = self._next_msg_id()
             b_id = self._next_msg_id()
             msg_id = b_id
-            thread = self._client_threads.setdefault(resolved_cid, [])
+            thread = self._client_threads.setdefault(thread_id or resolved_cid, [])
             thread.append({"id": u_id, "from": "client", "text": latest_user, "at": now_iso, "sources": []})
             thread.append(
                 {

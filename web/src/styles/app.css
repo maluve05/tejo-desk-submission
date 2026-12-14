@@ -2006,3 +2006,28 @@ a.btn:hover {
     text-overflow: ellipsis;
   }
 }
+
+/* Start page: two large choices */
+.choices { display: grid; gap: var(--s-3); }
+.choice {
+  display: grid;
+  gap: var(--s-1);
+  width: 100%;
+  padding: var(--s-5);
+  text-align: left;
+  font: inherit;
+  color: var(--c-ink);
+  background: var(--c-elevated);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius);
+  text-decoration: none;
+  cursor: pointer;
+}
+.choice:hover { border-color: var(--c-navy); text-decoration: none; }
+.choice:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.choice__title { font-size: var(--fs-lead); font-weight: var(--fw-bold); }
+.choice__text { font-size: var(--fs-small); color: var(--c-muted); }
+.choice--main { background: var(--c-navy); border-color: transparent; color: var(--c-on-navy); }
+.choice--main:hover { background: var(--c-navy-hover); }
+.choice--main .choice__text { color: inherit; }
+.login h1:focus { outline: none; }

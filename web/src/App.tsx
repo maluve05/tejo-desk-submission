@@ -79,7 +79,7 @@ export function App() {
         ) : isInfo ? (
           <PlaceholderPage page={route.page as "privacy" | "terms"} />
         ) : (
-          <LoginPage />
+          <LoginPage staff={route.param === "staff"} />
         )}
         <DataByEquibles onCookieSettings={reopen} />
       </div>

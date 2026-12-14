@@ -75,9 +75,9 @@ def build_staff_router(
         text = await _text_from(request)
 
         def _handoff() -> dict[str, Any]:
-            result = inbox.add_handoff(user.client_id, text)
+            result = inbox.add_handoff(user.client_id, text, user.thread_id)
             if on_handoff is not None and user.client_id:
-                on_handoff(user.client_id)
+                on_handoff(user.thread)
             return result
 
         return _answer(_handoff)

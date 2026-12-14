@@ -54,6 +54,16 @@ export const en = {
   "src.list": "Sources",
 
   // Login
+  "start.title": "How do you want to start?",
+  "start.client": "Client",
+  "start.clientText": "Open the chat, no password needed",
+  "start.opening": "Opening the chat…",
+  "start.staff": "Staff",
+  "start.staffText": "Sign in with your username and password",
+  "start.back": "Back",
+  "land.openChat": "Open the client chat",
+  "land.staff": "Staff sign in",
+  "chat.demo": "Demo: you are chatting as a fictional client.",
   "login.title": "Sign in",
   "login.intro": "Clients see their own portfolio and chat. Staff see the pages their role allows.",
   "login.username": "Username",
@@ -108,6 +118,22 @@ export const en = {
   "voice.ask": "Ask by voice",
   "voice.listening": "Listening",
   "voice.writing": "Writing",
+
+  // Voice Concierge & Quick Prompts
+  "chat.voiceStage.open": "Voice mode",
+  "chat.voiceStage.close": "Back to thread",
+  "chat.voiceStage.ready": "Ready — tap the orb to speak",
+  "chat.voiceStage.listening": "Listening… tap to transcribe",
+  "chat.voiceStage.transcribing": "Transcribing your question…",
+  "chat.voiceStage.thinking": "Checking your portfolio & sources…",
+  "chat.voiceStage.speaking": "Speaking answer… tap to stop",
+  "chat.voiceStage.captionEmpty": "Ask about your portfolio, holdings, or performance.",
+  "chat.voiceStage.cancel": "Cancel",
+  "chat.voiceStage.draftLabel": "Ready to send",
+  "chat.voiceStage.editDraft": "Edit in text",
+  "chat.prompt.1": "How is my portfolio doing this month?",
+  "chat.prompt.2": "What are my top holdings right now?",
+  "chat.prompt.3": "Summarize recent market impact on my fund.",
 
   // Inbox
   "inbox.title": "Inbox",
@@ -251,8 +277,6 @@ export const en = {
   "land.promise": "AI drafts, a person approves, every number has a source.",
   "land.lead":
     "Clients get an answer about their own portfolio straight away. Anything serious goes to their adviser with a drafted reply, and nothing is sent until a person approves it.",
-  "land.signIn": "Sign in",
-  "land.how": "See how a question travels",
   "land.stepper.title": "Follow a question",
   "land.stepper.intro": "Four steps, from a client's message to an approved reply. Use the buttons or the arrow keys.",
   "land.stepper.rail": "Steps",

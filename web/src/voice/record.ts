@@ -1,5 +1,7 @@
 // Records a short question with MediaRecorder. Must be started from inside a click handler
 // (iOS only allows the microphone after a user gesture). Hard limits: 30 s and 1 MB.
+import { createStreamMeter, type AudioSample } from "./audioMeter";
+
 export const MAX_RECORD_MS = 30_000;
 export const MAX_AUDIO_BYTES = 1_000_000;
 
@@ -20,10 +22,13 @@ export interface Recording {
   stop(): Promise<Blob>;
   /** Stops and throws the audio away. */
   cancel(): void;
+  /** Returns live normalized RMS level and 28 frequency bands from the mic stream. */
+  sample(): AudioSample;
 }
 
 export async function startRecording(onAutoStop: () => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const meter = createStreamMeter(stream);
   const type = pickType();
   const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const chunks: Blob[] = [];
@@ -39,11 +44,13 @@ export async function startRecording(onAutoStop: () => void): Promise<Recording>
 
   const stopped = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => {
+      meter.close();
       stream.getTracks().forEach((t) => t.stop());
       if (tooLarge) reject(new RecordingTooLarge("Recording too long"));
       else resolve(new Blob(chunks, { type: (recorder.mimeType || type || "audio/webm").split(";")[0] }));
     };
     recorder.onerror = () => {
+      meter.close();
       stream.getTracks().forEach((t) => t.stop());
       reject(new Error("Recording failed"));
     };
@@ -63,9 +70,13 @@ export async function startRecording(onAutoStop: () => void): Promise<Recording>
     },
     cancel() {
       window.clearTimeout(timer);
+      meter.close();
       stopped.catch(() => undefined);
       if (recorder.state !== "inactive") recorder.stop();
       else stream.getTracks().forEach((t) => t.stop());
+    },
+    sample() {
+      return meter.sample();
     },
   };
 }

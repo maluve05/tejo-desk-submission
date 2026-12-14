@@ -8,6 +8,7 @@ import { LanguageProvider } from "./i18n/LanguageContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/chat-voice.css";
 import "./styles/glass.css";
 import "./styles/motion.css";
 

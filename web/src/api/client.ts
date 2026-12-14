@@ -114,6 +114,8 @@ export const api = {
   me: () => json<Me>("GET", "/api/me", undefined, { quiet401: true }),
   login: (username: string, password: string) =>
     json<Me>("POST", "/api/login", { json: { username, password } }, { quiet401: true }),
+  /** The client chat needs no password: the server picks a fictional client. */
+  guest: () => json<Me>("POST", "/api/guest", { json: {} }, { quiet401: true }),
   logout: () => json<{ ok: boolean }>("POST", "/api/logout", undefined, { quiet401: true }),
 
   chat: (message: string, signal?: AbortSignal) =>

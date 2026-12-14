@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useGuest } from "../auth/useGuest";
 import { DotMap } from "../components/DotMap";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Logo } from "../components/Logo";
@@ -6,9 +7,10 @@ import { QuestionStepper } from "../components/QuestionStepper";
 import { useLang } from "../i18n/LanguageContext";
 import type { KnownPage } from "../router";
 
-/** Public front page (#/ and #/about). Calls no private API: the only request is the existing /api/me check. */
+/** Public front page (#/ and #/about). Its only requests are the /api/me check and, on a click, /api/guest. */
 export function LandingPage({ signedIn, firstPage }: { signedIn: boolean; firstPage?: KnownPage }) {
   const { t, locale } = useLang();
+  const { openChat, busy, error } = useGuest();
   const heroRef = useRef<HTMLElement>(null);
   const visualRef = useRef<HTMLDivElement>(null);
   // The only figures on the page; each is in the company profile of the case pack (L22).
@@ -40,21 +42,21 @@ export function LandingPage({ signedIn, firstPage }: { signedIn: boolean; firstP
                   {t("bar.openApp")}
                 </a>
               ) : (
-                <a className="btn btn--primary" href="#/login">
-                  {t("land.signIn")}
-                </a>
+                <>
+                  <button type="button" className="btn btn--primary" onClick={() => void openChat()} aria-disabled={busy} aria-busy={busy}>
+                    {busy ? t("start.opening") : t("land.openChat")}
+                  </button>
+                  <a className="btn btn--secondary" href="#/login/staff">
+                    {t("land.staff")}
+                  </a>
+                </>
               )}
-              <a
-                className="btn btn--secondary"
-                href="#stepper-title"
-                onClick={(e) => {
-                  e.preventDefault();
-                  document.getElementById("stepper-title")?.scrollIntoView({ block: "start" });
-                }}
-              >
-                {t("land.how")}
-              </a>
             </div>
+            {error ? (
+              <p className="notice notice--error" role="alert">
+                {error}
+              </p>
+            ) : null}
           </div>
           <div className="hero__visual" ref={visualRef} />
         </div>

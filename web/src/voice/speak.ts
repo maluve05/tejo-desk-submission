@@ -1,24 +1,51 @@
 // Plays one stored bot message, by id, through our server. One clip at a time; the blob URL
 // is freed as soon as playback ends or is stopped.
 import { api } from "../api/client";
+import { createElementMeter, createStreamMeter, SILENT_SAMPLE, type AudioMeter, type AudioSample } from "./audioMeter";
 
-let current: { audio: HTMLAudioElement; url: string; onEnd: () => void } | null = null;
+let current: { messageId: string; audio: HTMLAudioElement; url: string; meter: AudioMeter; onEnd: () => void } | null = null;
 
-/** What is playing now, for the ball next to the text box. No `stream`: the sound cannot be measured. */
+/** What is playing now, for the orb and waveform. */
 export interface Playback {
+  messageId: string;
   stream: MediaStream | null;
 }
+
+export interface PlaybackSnapshot {
+  messageId: string | null;
+  sample: () => AudioSample;
+}
+
 let playback: Playback | null = null;
 const listeners = new Set<() => void>();
+const snapshotListeners = new Set<(snap: PlaybackSnapshot) => void>();
+
 export const getPlayback = () => playback;
 export function onPlaybackChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
+
+function getSnapshot(): PlaybackSnapshot {
+  return current
+    ? { messageId: current.messageId, sample: () => current?.meter.sample() ?? SILENT_SAMPLE }
+    : { messageId: null, sample: () => SILENT_SAMPLE };
+}
+
+export function subscribePlayback(listener: (snap: PlaybackSnapshot) => void): () => void {
+  snapshotListeners.add(listener);
+  listener(getSnapshot());
+  return () => {
+    snapshotListeners.delete(listener);
+  };
+}
+
 function setPlayback(next: Playback | null): void {
   if (next === playback) return;
   playback = next;
   for (const listener of listeners) listener();
+  const snap = getSnapshot();
+  for (const listener of snapshotListeners) listener(snap);
 }
 
 let shared: { context: AudioContext; tap: MediaStreamAudioDestinationNode } | null = null;
@@ -60,8 +87,9 @@ function makeAudio(): { audio: HTMLAudioElement; stream: MediaStream | null } {
 
 export function stopPlayback(): void {
   if (!current) return;
-  const { audio, url, onEnd } = current;
+  const { audio, url, meter, onEnd } = current;
   current = null;
+  meter.close();
   setPlayback(null);
   audio.pause();
   audio.removeAttribute("src");
@@ -78,7 +106,8 @@ export async function playMessage(messageId: string, onEnd: () => void): Promise
   await Promise.race([awake, new Promise((done) => setTimeout(done, 300))]);
   const url = URL.createObjectURL(blob);
   const { audio, stream } = makeAudio();
-  current = { audio, url, onEnd };
+  const meter = stream ? createStreamMeter(stream) : createElementMeter(audio);
+  current = { messageId, audio, url, meter, onEnd };
   audio.onended = () => {
     if (current?.audio === audio) stopPlayback();
   };
@@ -92,6 +121,6 @@ export async function playMessage(messageId: string, onEnd: () => void): Promise
     if (current?.audio === audio) stopPlayback();
     throw err;
   }
-  if (current?.audio === audio) setPlayback({ stream });
+  if (current?.audio === audio) setPlayback({ messageId, stream });
   return { truncated };
 }

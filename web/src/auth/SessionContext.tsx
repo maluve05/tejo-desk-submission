@@ -9,6 +9,7 @@ interface Session {
   status: Status;
   me: Me | null;
   login: (username: string, password: string) => Promise<Me>;
+  guest: () => Promise<Me>;
   logout: () => Promise<void>;
 }
 
@@ -43,6 +44,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return user;
   }, []);
 
+  const guest = useCallback(async () => {
+    const user = await api.guest();
+    setMe(user);
+    return user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.logout();
@@ -53,7 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     go("#/login", true);
   }, []);
 
-  const value = useMemo(() => ({ status, me, login, logout }), [status, me, login, logout]);
+  const value = useMemo(() => ({ status, me, login, guest, logout }), [status, me, login, guest, logout]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

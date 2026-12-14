@@ -8,7 +8,7 @@ import os
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from fastapi import HTTPException, Request, Response
@@ -16,6 +16,7 @@ from fastapi import HTTPException, Request, Response
 SESSION_COOKIE_NAME = "tejo_session"
 SESSION_TTL_SECONDS = 12 * 3600
 MAX_SESSIONS = 2000
+GUEST_ACCOUNT = "pc-001"
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,13 @@ class UserSession:
     pages: list[str]
     client_id: str | None = None
     adviser_name: str | None = None
+    # Only guests have one. It keeps their conversation private and never leaves the server.
+    thread_id: str | None = field(default=None, repr=False)
+
+    @property
+    def thread(self) -> str:
+        """The key of this person's own conversation."""
+        return self.thread_id or self.client_id or self.username
 
     def to_public_dict(self) -> dict[str, Any]:
         return {
@@ -132,6 +140,8 @@ class AuthManager:
     def __init__(self, client_names: dict[str, str] | None = None) -> None:
         self._lock = threading.Lock()
         self._sessions: dict[str, tuple[float, UserSession]] = {}
+        # Called with the thread_id of a guest whose session has ended.
+        self.on_guest_end: Callable[[str], None] | None = None
         self._secret = (
             os.environ.get("SESSION_SECRET", "").strip()
             or secrets.token_hex(32)
@@ -186,6 +196,24 @@ class AuthManager:
             adviser_name=spec.adviser_name,
         )
 
+    def new_guest(self) -> UserSession:
+        """A visitor without a password: sees the demo client, in a conversation of their own."""
+        spec = self._accounts[GUEST_ACCOUNT][0]
+        return UserSession(
+            username=spec.username,
+            name=spec.name,
+            role="client",
+            language=spec.language,
+            pages=["chat"],
+            client_id=spec.client_id,
+            thread_id=f"guest-{secrets.token_urlsafe(18)}",
+        )
+
+    def _ended(self, users: list[UserSession]) -> None:
+        for user in users:
+            if user.thread_id and self.on_guest_end is not None:
+                self.on_guest_end(user.thread_id)
+
     def _sign_token(self, token_id: str) -> str:
         sig = hmac.new(self._secret, token_id.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{token_id}.{sig}"
@@ -202,17 +230,30 @@ class AuthManager:
         return token_id
 
     def create_session(self, user: UserSession) -> str:
+        """Start a session. A full store drops the oldest guest first.
+
+        A guest never pushes out anyone else: without a guest to drop, this raises a 503.
+        """
         token_id = secrets.token_urlsafe(24)
         now = time.time()
         exp = now + SESSION_TTL_SECONDS
+        ended: list[UserSession] = []
+        full = False
         with self._lock:
             expired = [tid for tid, (t_exp, _) in self._sessions.items() if t_exp < now]
             for tid in expired:
-                self._sessions.pop(tid, None)
+                ended.append(self._sessions.pop(tid)[1])
             while len(self._sessions) >= MAX_SESSIONS:
-                oldest_tid = next(iter(self._sessions))
-                self._sessions.pop(oldest_tid, None)
-            self._sessions[token_id] = (exp, user)
+                oldest_tid = next((t for t, (_, u) in self._sessions.items() if u.thread_id), None)
+                if oldest_tid is None and user.thread_id:
+                    full = True
+                    break
+                ended.append(self._sessions.pop(oldest_tid or next(iter(self._sessions)))[1])
+            if not full:
+                self._sessions[token_id] = (exp, user)
+        self._ended(ended)
+        if full:
+            raise HTTPException(status_code=503, detail="Too many visitors; please try again later.")
         return self._sign_token(token_id)
 
     def resolve_session(self, cookie_val: str | None) -> UserSession | None:
@@ -227,10 +268,11 @@ class AuthManager:
             if not item:
                 return None
             exp, user = item
-            if exp < now:
-                self._sessions.pop(token_id, None)
-                return None
-            return user
+            if exp >= now:
+                return user
+            self._sessions.pop(token_id, None)
+        self._ended([user])
+        return None
 
     def destroy_session(self, cookie_val: str | None) -> None:
         if not cookie_val:
@@ -238,7 +280,9 @@ class AuthManager:
         token_id = self._verify_cookie(cookie_val)
         if token_id:
             with self._lock:
-                self._sessions.pop(token_id, None)
+                item = self._sessions.pop(token_id, None)
+            if item:
+                self._ended([item[1]])
 
     @staticmethod
     def set_session_cookie(

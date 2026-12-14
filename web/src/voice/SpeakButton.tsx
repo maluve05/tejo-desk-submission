@@ -51,12 +51,23 @@ export function SpeakButton({ messageId }: { messageId: string }) {
     <>
       <button
         type="button"
-        className="btn btn--quiet"
+        className={`btn btn--quiet speak-btn${state === "playing" ? " speak-btn--playing" : ""}`}
         onClick={onClick}
         disabled={state === "loading"}
         aria-label={state === "playing" ? t("voice.stopRead") : t("voice.read")}
       >
-        {state === "playing" ? <StopIcon /> : <PlayIcon />}
+        {state === "playing" ? (
+          <>
+            <span className="eq-bars" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            <StopIcon />
+          </>
+        ) : (
+          <PlayIcon />
+        )}
         <span>{state === "playing" ? t("voice.stop") : state === "loading" ? t("voice.loading") : t("voice.listen")}</span>
       </button>
       {partial ? <span className="caption">{t("voice.partial")}</span> : null}

@@ -30,7 +30,7 @@ from .earnings import EarningsNotes
 from .inbox import Inbox, InboxError
 from .limits import LimitsService
 from .llm_agent import TejoAssistantEngine
-from .staff_routes import build_staff_router
+from .staff_routes import build_staff_router, needs_csrf_header
 from .voice_routes import create_voice_router
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -156,6 +156,9 @@ def create_app() -> FastAPI:
         max_requests=int(os.environ.get("LOGIN_FAIL_IP_RPM", "30") or "30"),
         window_seconds=60.0,
     )
+    # The whole venue may share one address.
+    guest_ip_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60.0)
+    auth_manager.on_guest_end = engine.forget_thread
     app.state.engine = engine
     inbox = Inbox(engine.store, engine.portfolio)
     app.state.inbox = inbox
@@ -233,6 +236,38 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     # --- Auth endpoints ---
+    def _end_guest_session(request: Request) -> None:
+        """The browser is about to get another cookie, so its guest session is over."""
+        cookie = request.cookies.get(SESSION_COOKIE_NAME)
+        user = auth_manager.resolve_session(cookie)
+        if user and user.thread_id:
+            auth_manager.destroy_session(cookie)
+
+    def _session_response(request: Request, user: UserSession, token: str) -> Response:
+        resp = JSONResponse(status_code=200, content=user.to_public_dict())
+        is_https = (
+            request.url.scheme == "https"
+            or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
+        )
+        auth_manager.set_session_cookie(resp, token, force_secure=is_https)
+        return resp
+
+    @app.post("/api/guest")
+    def guest(request: Request, _: None = Depends(needs_csrf_header)) -> Response:
+        """Open the client chat without a password. The body is never read."""
+        ip = _visitor_ip(request)
+        if not guest_ip_limiter.allow(ip):
+            engine.audit_log.append("auth", "block", "GUEST_RATE_LIMIT", {"ip": ip})
+            return JSONResponse(
+                status_code=429,
+                content={"error": "Too many visitors at once; please try again in a minute."},
+            )
+        _end_guest_session(request)
+        user = auth_manager.new_guest()
+        token = auth_manager.create_session(user)
+        engine.audit_log.append("auth", "allow", "GUEST_OK", {"role": user.role, "ip": ip})
+        return _session_response(request, user, token)
+
     @app.post("/api/login")
     def login(req: LoginRequest, request: Request) -> Response:
         ip = _visitor_ip(request)
@@ -247,17 +282,12 @@ def create_app() -> FastAPI:
             login_fail_ip_limiter.record(ip)
             engine.audit_log.append("auth", "block", "LOGIN_FAILED", {"ip": ip})
             return JSONResponse(status_code=401, content={"error": "Invalid credentials"})
+        _end_guest_session(request)
         token = auth_manager.create_session(user)
         engine.audit_log.append(
             "auth", "allow", "LOGIN_OK", {"role": user.role, "ip": ip}
         )
-        resp = JSONResponse(status_code=200, content=user.to_public_dict())
-        is_https = (
-            request.url.scheme == "https"
-            or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
-        )
-        auth_manager.set_session_cookie(resp, token, force_secure=is_https)
-        return resp
+        return _session_response(request, user, token)
 
     @app.post("/api/logout")
     def logout(request: Request, _user: UserSession = Depends(get_current_user)) -> Response:
@@ -318,7 +348,9 @@ def create_app() -> FastAPI:
                 content={"error": "Rate limit exceeded; please slow down."},
             )
         cid = user.client_id or "PC-001"
-        prior = engine.get_client_messages(cid) + inbox.adviser_replies(cid)
+        prior = engine.get_client_messages(user.thread) + inbox.adviser_replies(
+            cid, user.thread_id
+        )
         prior.sort(key=lambda m: m["at"])
         history = [
             {
@@ -337,13 +369,19 @@ def create_app() -> FastAPI:
             customer_id=cid,
             is_arena=False,
             will_handoff=will_handoff,
+            thread_id=user.thread_id,
         )
+        if user.thread_id and not auth_manager.resolve_session(
+            request.cookies.get(SESSION_COOKIE_NAME)
+        ):
+            engine.forget_thread(user.thread_id)  # they left while the AI was writing
+            raise HTTPException(status_code=401, detail="Authentication required")
         handed_off = False
         if user.client_id and not out["blocked"] and inbox.needs_handoff(req.message):
             try:
-                inbox.add_handoff(user.client_id, req.message)
+                inbox.add_handoff(user.client_id, req.message, user.thread_id)
                 handed_off = True
-                engine.mark_message_handed_off(cid, out["message_id"])
+                engine.mark_message_handed_off(user.thread, out["message_id"])
             except InboxError:
                 pass  # too long, not valid text, or 20 messages already waiting
         return JSONResponse(
@@ -362,7 +400,9 @@ def create_app() -> FastAPI:
         user: UserSession = Depends(require_roles("client")),
     ) -> dict[str, Any]:
         cid = user.client_id or "PC-001"
-        messages = engine.get_client_messages(cid) + inbox.adviser_replies(cid)
+        messages = engine.get_client_messages(user.thread) + inbox.adviser_replies(
+            cid, user.thread_id
+        )
         messages.sort(key=lambda m: m["at"])
         return {"messages": messages}
 
@@ -411,10 +451,10 @@ def create_app() -> FastAPI:
     # --- Authenticated Voice endpoints (Gustavo's voice_routes.py) ---
     def voice_user(request: Request) -> dict[str, Any]:
         user = get_current_user(request)
-        return {"username": user.client_id or user.username, "role": user.role}
+        return {"username": user.thread, "role": user.role}
 
-    def voice_text(message_id: str, client_id: str) -> str | None:
-        for m in engine.get_client_messages(client_id):
+    def voice_text(message_id: str, thread: str) -> str | None:
+        for m in engine.get_client_messages(thread):
             if m["id"] == message_id and m["from"] == "bot":
                 return m["text"]
         return None

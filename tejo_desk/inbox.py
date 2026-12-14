@@ -49,6 +49,7 @@ _TOPIC_RANK = {"fees": 1, "withdrawal": 2, "leaving": 3}
 _URGENCY_ORDER = {"critical": 0, "high": 1, "normal": 2}
 MAX_TEXT_CHARS = 4000
 MAX_OPEN_HANDOFFS = 20
+MAX_OPEN_PER_GUEST = 3
 MAX_AI_ATTEMPTS = 3
 MAX_WAIT_SECONDS = 25.0  # how long opening one message may wait for the AI
 LARGE_HOLDER_PCT = 10.0
@@ -578,6 +579,9 @@ class _Item:
     approved_by: str = ""
     approved_username: str = ""
     approved_at: datetime | None = None
+    # Set for a guest's message. The reply only goes to that conversation, and the id is
+    # never shown to anyone.
+    thread_id: str | None = None
 
     @property
     def is_open(self) -> bool:
@@ -794,8 +798,10 @@ class Inbox:
             or bool(_WANTS_PERSON_RE.search(_plain(text)))
         )
 
-    def add_handoff(self, client_id: str, text: Any) -> dict[str, Any]:
-        """Pass a live chat message to the adviser. `client_id` must come from the session.
+    def add_handoff(
+        self, client_id: str, text: Any, thread_id: str | None = None
+    ) -> dict[str, Any]:
+        """Pass a live chat message to the adviser. Both ids must come from the session.
 
         The same text is never added twice while it is still waiting. This covers a double
         press, and the button used after the chat already passed the message on.
@@ -811,10 +817,13 @@ class Inbox:
                 for i in self._items.values()
                 if i.live and i.is_open and i.client_id == client_id
             ]
-            for item in waiting:
+            own = [i for i in waiting if i.thread_id == thread_id]
+            for item in own:
                 if item.text == text:
                     return {"id": item.id, "status": "open"}
-            if len(waiting) >= MAX_OPEN_HANDOFFS:
+            if len(waiting) >= MAX_OPEN_HANDOFFS or (
+                thread_id and len(own) >= MAX_OPEN_PER_GUEST
+            ):
                 raise InboxError(400, "Too many messages are already waiting for a reply")
             self._handoff_count += 1
             item_id = f"H-{self._handoff_count:04d}"
@@ -830,12 +839,17 @@ class Inbox:
                 live=True,
                 rules=rules,
                 topic=rules.topic,
+                thread_id=thread_id,
             )
             self._refresh_message_counts(client_id)
         return {"id": item_id, "status": "open"}
 
-    def adviser_replies(self, client_id: str) -> list[dict[str, Any]]:
+    def adviser_replies(
+        self, client_id: str, thread_id: str | None = None
+    ) -> list[dict[str, Any]]:
         """Approved replies to one client, oldest first, to add to the live conversation.
+
+        A guest only gets replies to their own messages, and nobody else gets those.
 
         Drafts, reasons and the approver's account are never included. `at` is in UTC,
         like the live chat. For pack messages, `in_reply_to.at` is the pack's own time
@@ -846,7 +860,9 @@ class Inbox:
             answered = [
                 i
                 for i in self._items.values()
-                if i.client_id == client_id and i.approved_at is not None
+                if i.client_id == client_id
+                and i.thread_id == thread_id
+                and i.approved_at is not None
             ]
             answered.sort(key=lambda i: (i.approved_at, i.id))
             for item in answered:
@@ -951,7 +967,7 @@ class Inbox:
                 if days < 1
                 else f"Waiting for {days} day{'s' if days > 1 else ''}"
             )
-        count = self._open_count(item.client_id)
+        count = self._open_count(item)
         if count > 1:
             reasons.append(f"This client has {count} open messages")
         client = self._store.get_client(item.client_id)
@@ -971,8 +987,14 @@ class Inbox:
             if item.client_id == client_id and item.is_open and item.topic == "leaving":
                 item.facts = None
 
-    def _open_count(self, client_id: str) -> int:
-        return sum(i.is_open and i.client_id == client_id for i in self._items.values())
+    def _open_count(self, item: _Item) -> int:
+        """Open messages of the same person. Other guests' messages are not theirs."""
+        return sum(
+            i.is_open
+            and i.client_id == item.client_id
+            and i.thread_id in (None, item.thread_id)
+            for i in self._items.values()
+        )
 
     # ---- views -----------------------------------------------------------
 
@@ -1203,7 +1225,9 @@ class Inbox:
         mine = [
             i
             for i in self._items.values()
-            if i.is_open and i.client_id == item.client_id
+            if i.is_open
+            and i.client_id == item.client_id
+            and i.thread_id in (None, item.thread_id)
         ]
         if len(mine) < 2:
             return [], []
